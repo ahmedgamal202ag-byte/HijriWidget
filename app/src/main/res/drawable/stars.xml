@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two faint eight-pointed stars of Islamic geometry, behind everything. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <path
+        android:strokeColor="#1AE2B24E"
+        android:strokeWidth="1.5"
+        android:pathData="M120,180 L20,280 L-80,180 L20,80 Z M90.7,109.3 L90.7,250.7 L-50.7,250.7 L-50.7,109.3 Z M82,180 L20,242 L-42,180 L20,118 Z M63.8,136.2 L63.8,223.8 L-23.8,223.8 L-23.8,136.2 Z" />
+    <path
+        android:strokeColor="#1AE2B24E"
+        android:strokeWidth="1.5"
+        android:pathData="M238,16 L190,64 L142,16 L190,-32 Z M224,2 L224,30 L156,30 L156,2 Z M219.8,16 L190,45.8 L160.2,16 L190,-13.8 Z M211.1,-5.1 L211.1,37.1 L168.9,37.1 L168.9,-5.1 Z" />
+</vector>

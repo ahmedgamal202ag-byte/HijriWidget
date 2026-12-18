@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">التاريخ الهجري</string>
+    <string name="widget_name">الساعة والتاريخ الهجري</string>
+    <string name="widget_desc">الساعة، التاريخ الميلادي والهجري، الطقس، الصلاة الجاية، وكام يوم لرمضان</string>
+</resources>
