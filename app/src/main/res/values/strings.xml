@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">التاريخ الهجري</string>
     <string name="widget_name">الساعة والتاريخ الهجري</string>
-    <string name="widget_desc">الساعة، التاريخ الميلادي والهجري، الطقس، الصلاة الجاية، وكام يوم لرمضان</string>
+    <string name="widget_desc">الساعة، التاريخ الميلادي والهجري، الطقس، الصلاة الجاية، والمناسبات، بخطوط وأشكال تختارها</string>
 </resources>

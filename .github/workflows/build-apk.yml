@@ -16,6 +16,11 @@ jobs:
           java-version: "17"
 
       # The runner already has the Android SDK (ANDROID_HOME).
+      # The same signing key for every build, so a new APK installs over the old one.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: hijri-debug-keystore
       - name: Android SDK
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
 
