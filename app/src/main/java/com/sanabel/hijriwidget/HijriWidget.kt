@@ -68,10 +68,11 @@ class HijriWidget : AppWidgetProvider() {
                 }
             } catch (e: Exception) { /* keep what we have */ }
             try {
-                val w = store.weather
-                if (force || w == null || store.weatherKey != cfg.city || now - w.at > 50 * 60 * 1000) {
-                    store.weather = Net.weather(city)
-                    store.weatherKey = cfg.city
+                val wkey = cfg.city + "/" + cfg.units
+                if (force || store.weatherJson.isEmpty() || store.weatherKey != wkey || now - store.weatherAt > 50 * 60 * 1000) {
+                    store.weatherJson = Net.weather(city, cfg.units == "f")
+                    store.weatherAt = now
+                    store.weatherKey = wkey
                 }
             } catch (e: Exception) { /* keep the last weather */ }
             renderAll(context)
@@ -114,7 +115,12 @@ class HijriWidget : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_REFRESH -> { val done = goAsync(); thread { try { fetch(context, true) } finally { done.finish() } } }
-            ACTION_TICK, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_DATE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+                Reminders.scheduleAll(context)
+                renderAll(context)
+                val done = goAsync(); thread { try { fetch(context, false) } finally { done.finish() } }
+            }
+            ACTION_TICK, Intent.ACTION_DATE_CHANGED -> {
                 renderAll(context)
                 val done = goAsync(); thread { try { fetch(context, false) } finally { done.finish() } }
             }

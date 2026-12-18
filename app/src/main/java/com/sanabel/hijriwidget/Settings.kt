@@ -62,6 +62,22 @@ val CLOCK_FONTS = listOf(
     FontOpt("elmessiri", "المسيري", R.font.elmessiri_bold),
     FontOpt("amiri", "أميري", R.font.amiri_bold),
     FontOpt("arefruqaa", "رقعة", R.font.arefruqaa_bold),
+    FontOpt("lalezar", "لاله‌زار", R.font.lalezar),
+    FontOpt("rakkas", "ركاس", R.font.rakkas),
+    FontOpt("jomhuria", "جمهورية", R.font.jomhuria),
+    FontOpt("marhey", "مرحى", R.font.marhey_bold),
+    FontOpt("lemonada", "ليموناضة", R.font.lemonada_bold),
+    FontOpt("katibeh", "كاتبة", R.font.katibeh),
+    FontOpt("vibes", "فايبز", R.font.vibes),
+    FontOpt("blaka", "بلاكا", R.font.blaka),
+    FontOpt("mirza", "ميرزا", R.font.mirza_bold),
+    FontOpt("qahiri", "قاهري", R.font.qahiri),
+    FontOpt("kufam", "كوفام", R.font.kufam_bold),
+    FontOpt("badeen", "بديع", R.font.badeen),
+    FontOpt("alkalami", "القلمي", R.font.alkalami),
+    FontOpt("lateef", "لطيف", R.font.lateef_bold),
+    FontOpt("scheherazade", "شهرزاد", R.font.scheherazade_bold),
+    FontOpt("notokufi", "كوفي نوتو", R.font.notokufi_bold),
 )
 val TEXT_FONTS = CLOCK_FONTS.filter { it.key != "condensed" && it.key != "light" }
 
@@ -73,10 +89,18 @@ val FLIP_SECONDS = listOf(Opt("5", "٥ ثواني"), Opt("8", "٨ ثواني"), 
 val EVENT_MODES = listOf(Opt("next", "المناسبة الجاية"), Opt("major", "رمضان والأعياد"), Opt("ramadan", "رمضان بس"))
 val EVENT_WITHIN = listOf(Opt("0", "على طول"), Opt("90", "قبلها بـ٩٠ يوم"), Opt("60", "قبلها بـ٦٠ يوم"), Opt("30", "قبلها بـ٣٠ يوم"), Opt("10", "قبلها بـ١٠ أيام"))
 val DIGITS = listOf(Opt("ar", "عربي ١٢٣"), Opt("en", "إنجليزي 123"))
-val DATE_SIZES = listOf(Opt("s", "صغير"), Opt("m", "متوسط"), Opt("l", "كبير"))
+val CORNERS = listOf(Opt("0", "حادة"), Opt("14", "خفيفة"), Opt("26", "مدوّرة"), Opt("40", "مدوّرة جدًا"))
+val ALIGNS = listOf(Opt("center", "في النص"), Opt("right", "يمين"), Opt("left", "شمال"))
+val DATE_FORMATS = listOf(Opt("long", "١٨ ديسمبر ٢٠٢٦"), Opt("noyear", "١٨ ديسمبر"), Opt("num", "١٨/١٢/٢٠٢٦"))
+val DATE_POS = listOf(Opt("under", "تحت الساعة"), Opt("over", "فوق الساعة"))
+val UNITS = listOf(Opt("c", "مئوي °C"), Opt("f", "فهرنهايت °F"))
+val FORECAST_DAYS = listOf(Opt("3", "٣ أيام"), Opt("4", "٤ أيام"), Opt("5", "٥ أيام"), Opt("7", "أسبوع"))
+/** Colors to pick for the clock and the accent: "theme" keeps the theme's own. */
+val PALETTE = listOf(Opt("theme", "لون الثيم"), Opt("#FFFFFF", "أبيض"), Opt("#E2B24E", "ذهبي"), Opt("#FFD54F", "أصفر"), Opt("#FF8A65", "مرجاني"),
+    Opt("#EF5350", "أحمر"), Opt("#F2B5D4", "وردي"), Opt("#C9B8F0", "لافندر"), Opt("#8FBCFF", "سماوي"), Opt("#4DD0E1", "فيروزي"), Opt("#A8E6C9", "نعناعي"), Opt("#1C1C1E", "أسود"))
 
 /** All the choices of the person, saved on the phone. */
-class Cfg(context: Context) {
+class Cfg(context: Context, val overlay: Map<String, Any>? = null) {
     val p: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var theme by S("theme", "gold")
@@ -89,11 +113,26 @@ class Cfg(context: Context) {
     var clockFont by S("clock_font", "system")
     var hourMode by S("hour_mode", "12a")
     var seconds by B("seconds", false)
-    var clockAccent by B("clock_accent", false)
+    var clockColor by S("clock_color", "theme")
+    var clockSize by I("clock_size", 100)
+    var clockAlign by S("clock_align", "center")
+    var accentColor by S("accent_color", "theme")
+    var corner by S("corner", "26")
+    var textShadow by B("text_shadow", false)
 
     var textFont by S("text_font", "elmessiri")
     var digits by S("digits", "ar")
-    var dateSize by S("date_size", "m")
+    var weekdaySize by I("weekday_size", 21)
+    var gregSize by I("greg_size", 15)
+    var hijriSize by I("hijri_size", 13)
+    var cardScale by I("card_scale", 100)
+    var dateFormat by S("date_format", "long")
+    var hijriSuffix by B("hijri_suffix", true)
+    var datePos by S("date_pos", "under")
+    var textAlign by S("text_align", "center")
+    var greeting by B("greeting", false)
+    var customText by S("custom_text", "")
+    var customSize by I("custom_size", 14)
     var showWeekday by B("show_weekday", true)
     var showGreg by B("show_greg", true)
     var showHijri by B("show_hijri", true)
@@ -106,6 +145,16 @@ class Cfg(context: Context) {
     var eventMode by S("event_mode", "next")
     var eventWithin by S("event_within", "0")
     var cardDhikr by B("card_dhikr", false)
+    var cardAyah by B("card_ayah", false)
+    var cardReminder by B("card_reminder", true)
+    var cardMoon by B("card_moon", false)
+    var cardForecast by B("card_forecast", false)
+    var forecastDays by S("forecast_days", "5")
+    var cardHourly by B("card_hourly", false)
+    var units by S("units", "c")
+    var showFeels by B("show_feels", false)
+    var showHumidity by B("show_humidity", false)
+    var showWind by B("show_wind", false)
     var motion by S("motion", "slide")
     var flipSeconds by S("flip_seconds", "8")
 
@@ -113,20 +162,31 @@ class Cfg(context: Context) {
     var method by S("method", "5")
     var hijriAdjust by I("hijri_adjust", 0)
 
-    val themeObj: Theme get() = THEMES.firstOrNull { it.key == theme } ?: THEMES[0]
+    /** The theme, with the accent the person picked. */
+    val themeObj: Theme get() {
+        val t = THEMES.firstOrNull { it.key == theme } ?: THEMES[0]
+        return if (accentColor == "theme") t else t.copy(accent = android.graphics.Color.parseColor(accentColor))
+    }
+
+    /** Saves a template: every key it names. */
+    fun apply(values: Map<String, Any>) {
+        val e = p.edit()
+        values.forEach { (k, v) -> when (v) { is String -> e.putString(k, v); is Boolean -> e.putBoolean(k, v); is Int -> e.putInt(k, v) } }
+        e.apply()
+    }
     val cityObj: City get() = CITIES.firstOrNull { it.key == city } ?: CITIES[0]
     val zone: ZoneId get() = ZoneId.of(cityObj.zone)
 
     private class S(val k: String, val d: String) : ReadWriteProperty<Cfg, String> {
-        override fun getValue(thisRef: Cfg, property: KProperty<*>) = thisRef.p.getString(k, d) ?: d
+        override fun getValue(thisRef: Cfg, property: KProperty<*>) = thisRef.overlay?.get(k) as? String ?: thisRef.p.getString(k, d) ?: d
         override fun setValue(thisRef: Cfg, property: KProperty<*>, value: String) { thisRef.p.edit().putString(k, value).apply() }
     }
     private class B(val k: String, val d: Boolean) : ReadWriteProperty<Cfg, Boolean> {
-        override fun getValue(thisRef: Cfg, property: KProperty<*>) = thisRef.p.getBoolean(k, d)
+        override fun getValue(thisRef: Cfg, property: KProperty<*>) = thisRef.overlay?.get(k) as? Boolean ?: thisRef.p.getBoolean(k, d)
         override fun setValue(thisRef: Cfg, property: KProperty<*>, value: Boolean) { thisRef.p.edit().putBoolean(k, value).apply() }
     }
     private class I(val k: String, val d: Int) : ReadWriteProperty<Cfg, Int> {
-        override fun getValue(thisRef: Cfg, property: KProperty<*>) = thisRef.p.getInt(k, d)
+        override fun getValue(thisRef: Cfg, property: KProperty<*>) = thisRef.overlay?.get(k) as? Int ?: thisRef.p.getInt(k, d)
         override fun setValue(thisRef: Cfg, property: KProperty<*>, value: Int) { thisRef.p.edit().putInt(k, value).apply() }
     }
 }
@@ -139,3 +199,30 @@ fun typefaceOf(context: Context, f: FontOpt): Typeface = try {
 
 fun clockFontOf(key: String) = CLOCK_FONTS.firstOrNull { it.key == key } ?: CLOCK_FONTS[0]
 fun textFontOf(key: String) = TEXT_FONTS.firstOrNull { it.key == key } ?: TEXT_FONTS[0]
+
+/** Ready-made templates: one tap sets the whole look, and everything stays editable. */
+data class Template(val name: String, val note: String, val values: Map<String, Any>)
+
+private val BASE: Map<String, Any> = mapOf(
+    "accent_color" to "theme", "clock_color" to "theme", "clock_size" to 100, "clock_align" to "center", "corner" to "26",
+    "text_shadow" to false, "seconds" to false, "pattern_alpha" to 14, "bg_alpha" to 100, "glass" to true,
+    "show_weekday" to true, "show_greg" to true, "show_hijri" to true, "show_weather" to true, "show_buttons" to true,
+    "weekday_size" to 21, "greg_size" to 15, "hijri_size" to 13, "date_pos" to "under", "text_align" to "center", "greeting" to false,
+    "card_prayer" to true, "card_times" to false, "card_event" to true, "card_dhikr" to false, "card_ayah" to false,
+    "card_moon" to false, "card_forecast" to false, "card_hourly" to false, "motion" to "slide", "flip_seconds" to "8",
+)
+
+val TEMPLATES = listOf(
+    Template("فخامة ذهبية", "زجاج داكن وساعة المسيري", BASE + mapOf("theme" to "gold", "pattern" to "stars", "clock_style" to "digital", "clock_font" to "elmessiri", "text_font" to "arefruqaa", "hour_mode" to "12a")),
+    Template("ليالي رمضان", "فوانيس وخط لاله‌زار", BASE + mapOf("theme" to "purple", "pattern" to "lantern", "clock_style" to "digital", "clock_font" to "lalezar", "text_font" to "rakkas", "hour_mode" to "12", "card_dhikr" to true, "card_ayah" to true, "motion" to "fade", "pattern_alpha" to 22)),
+    Template("حديقة خضرا", "عقارب كلاسيك بالثواني", BASE + mapOf("theme" to "green", "pattern" to "geo", "clock_style" to "classic", "seconds" to true, "text_font" to "amiri", "weekday_size" to 24, "hour_mode" to "12a", "card_times" to true)),
+    Template("كوفي ليلي", "أسود وأرقام فوق بعض", BASE + mapOf("theme" to "black", "pattern" to "moon", "clock_style" to "stacked", "clock_font" to "kufam", "text_font" to "notokufi", "clock_color" to "#FFC857", "hour_mode" to "12", "card_moon" to true, "corner" to "40")),
+    Template("زجاج شفاف", "على الخلفية مباشرة", BASE + mapOf("theme" to "clear", "pattern" to "none", "clock_style" to "digital", "clock_font" to "cairolight", "text_font" to "tajawal", "hour_mode" to "12", "text_shadow" to true, "show_buttons" to false)),
+    Template("أبيض بسيط", "هادي ونضيف", BASE + mapOf("theme" to "white", "pattern" to "none", "glass" to false, "clock_style" to "digital", "clock_font" to "light", "text_font" to "cairo", "hour_mode" to "12a", "motion" to "none", "card_event" to false)),
+    Template("رملي تراثي", "رقعة على ورق قديم", BASE + mapOf("theme" to "sand", "pattern" to "geo", "clock_style" to "digital", "clock_font" to "arefruqaa", "text_font" to "alkalami", "hour_mode" to "12", "corner" to "14", "card_ayah" to true)),
+    Template("طقس كحلي", "توقعات الأيام والساعات", BASE + mapOf("theme" to "navy", "pattern" to "none", "clock_style" to "digital", "clock_font" to "changa", "text_font" to "tajawal", "hour_mode" to "12a", "card_forecast" to true, "card_hourly" to true, "show_humidity" to true, "show_wind" to true)),
+    Template("فيروزي مرح", "خط مرحى وحركة تكبير", BASE + mapOf("theme" to "teal", "pattern" to "stars", "clock_style" to "digital", "clock_font" to "marhey", "text_font" to "lemonada", "hour_mode" to "12", "motion" to "zoom", "card_dhikr" to true)),
+    Template("مخطوطة", "شهرزاد وعقارب بسيطة", BASE + mapOf("theme" to "gold", "pattern" to "geo", "clock_style" to "minimal", "seconds" to true, "text_font" to "scheherazade", "weekday_size" to 26, "accent_color" to "#F2B5D4", "card_ayah" to true)),
+    Template("نيون", "أسود ولون سماوي", BASE + mapOf("theme" to "black", "pattern" to "geo", "clock_style" to "digital", "clock_font" to "blaka", "text_font" to "blaka", "accent_color" to "#4DD0E1", "clock_color" to "#4DD0E1", "hour_mode" to "12", "pattern_alpha" to 20, "corner" to "0")),
+    Template("الساعة بس", "ساعة كبيرة وتاريخ", BASE + mapOf("theme" to "navy", "pattern" to "moon", "clock_style" to "digital", "clock_font" to "reemkufi", "text_font" to "reemkufi", "hour_mode" to "12", "card_prayer" to false, "card_event" to false, "show_greg" to false)),
+)
