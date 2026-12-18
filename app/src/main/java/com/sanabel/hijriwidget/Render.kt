@@ -144,7 +144,7 @@ class Render(private val context: Context, private val widthDp: Int, private val
 
     /** The weather row at the top: the picture, the degrees and the sky, and what else was chosen. */
     private fun weatherBitmap(w: Weather, widthPx: Int): Bitmap {
-        val h = px(22f)
+        val h = px(maxOf(22f, cfg.weatherSize * 1.6f))
         val bmp = bitmap(widthPx, h)
         val c = Canvas(bmp)
         val code = w.code ?: 0
@@ -155,7 +155,7 @@ class Render(private val context: Context, private val widthDp: Int, private val
         if (cfg.showWind && w.wind != null) parts += "رياح " + ar(Math.round(w.wind)) + " كم/س"
         val text = parts.joinToString("  ·  ")
         val right = widthPx - h - 6 * density
-        val p = fit(paint(14f, t.ink), text, right).apply { textAlign = Paint.Align.RIGHT }
+        val p = fit(paint(cfg.weatherSize.toFloat(), t.ink), text, right).apply { textAlign = Paint.Align.RIGHT }
         c.drawText(text, right, (h - p.fontMetrics.ascent - p.fontMetrics.descent) / 2f, p)
         return bmp
     }
@@ -337,38 +337,54 @@ class Render(private val context: Context, private val widthDp: Int, private val
         if (style == "none") return null
         val pkg = context.packageName
         val main = pickColor(cfg.clockColor, t.ink)
-        if (style == "classic" || style == "minimal") {
-            val name = "clock_a_" + (if (style == "classic") "classic" else "min") + (if (cfg.seconds && Build.VERSION.SDK_INT >= 31) "_sec" else "")
-            val v = RemoteViews(pkg, context.resources.getIdentifier(name, "layout", pkg))
+        if (style == "analog" || style == "classic" || style == "minimal") {
+            val dial = when (style) { "classic" -> "classic"; "minimal" -> "min"; else -> cfg.dial }
+            val dig = cfg.analogDigital && heightLeftDp >= 100
+            val name = "clock_a_" + dial + (if (cfg.seconds && Build.VERSION.SDK_INT >= 31) "_sec" else "") + (if (dig) "_dig" else "")
+            val id = context.resources.getIdentifier(name, "layout", pkg).takeIf { it != 0 } ?: R.layout.clock_a_numar
+            val v = RemoteViews(pkg, id)
             if (Build.VERSION.SDK_INT >= 31) {
-                v.setColorStateList(R.id.clock, "setDialTintList", ColorStateList.valueOf(alpha(t.soft, 0xCC)))
+                v.setColorStateList(R.id.clock, "setDialTintList", ColorStateList.valueOf(pickColor(cfg.clockColor, alpha(t.ink, 0xDD))))
                 v.setColorStateList(R.id.clock, "setHourHandTintList", ColorStateList.valueOf(main))
                 v.setColorStateList(R.id.clock, "setMinuteHandTintList", ColorStateList.valueOf(t.accent))
                 v.setColorStateList(R.id.clock, "setSecondHandTintList", ColorStateList.valueOf(0xFFEF5350.toInt()))
             }
+            if (dig) {
+                val f = (if (cfg.hourMode == "24") "HH:mm" else "h:mm") + (if (cfg.hourMode == "12a") " a" else "")
+                v.setCharSequence(R.id.clock2, "setFormat12Hour", f)
+                v.setCharSequence(R.id.clock2, "setFormat24Hour", f)
+                v.setTextColor(R.id.clock2, t.accent)
+            }
             return v
         }
         val font = clockFontOf(cfg.clockFont).key
-        val stacked = style == "stacked" && heightLeftDp >= 90
-        val v = RemoteViews(pkg, context.resources.getIdentifier((if (stacked) "clock_s_" else "clock_d_") + font, "layout", pkg))
+        val prefix = when {
+            style == "stacked" && heightLeftDp >= 90 -> "clock_s_"
+            style == "boxes" -> "clock_b_"
+            style == "split" -> "clock_p_"
+            else -> "clock_d_"
+        }
+        val v = RemoteViews(pkg, context.resources.getIdentifier(prefix + font, "layout", pkg))
         val gravity = when (cfg.clockAlign) { "right" -> Gravity.RIGHT or Gravity.CENTER_VERTICAL; "left" -> Gravity.LEFT or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
-        if (stacked) {
-            val hh = if (cfg.hourMode == "24") "HH" else "hh"
-            for (id in listOf(R.id.clock, R.id.clock2)) {
-                val f = if (id == R.id.clock) hh else "mm"
-                v.setCharSequence(id, "setFormat12Hour", f)
-                v.setCharSequence(id, "setFormat24Hour", f)
-                v.setInt(id, "setGravity", gravity)
+        fun fmt(id: Int, f: String) { v.setCharSequence(id, "setFormat12Hour", f); v.setCharSequence(id, "setFormat24Hour", f) }
+        val hh = if (cfg.hourMode == "24") "HH" else "hh"
+        when (prefix) {
+            "clock_s_", "clock_b_" -> {
+                fmt(R.id.clock, hh); fmt(R.id.clock2, "mm")
+                v.setTextColor(R.id.clock, main); v.setTextColor(R.id.clock2, t.accent)
+                if (prefix == "clock_s_") { v.setInt(R.id.clock, "setGravity", gravity); v.setInt(R.id.clock2, "setGravity", gravity) }
             }
-            v.setTextColor(R.id.clock, main)
-            v.setTextColor(R.id.clock2, t.accent)
-        } else {
-            val base = if (cfg.hourMode == "24") "HH:mm" else "h:mm"
-            val f = base + (if (cfg.seconds) ":ss" else "") + (if (cfg.hourMode == "12a") " a" else "")
-            v.setCharSequence(R.id.clock, "setFormat12Hour", f)
-            v.setCharSequence(R.id.clock, "setFormat24Hour", f)
-            v.setTextColor(R.id.clock, main)
-            v.setInt(R.id.clock, "setGravity", gravity)
+            "clock_p_" -> {
+                fmt(R.id.clock, if (cfg.hourMode == "24") "H" else "h"); fmt(R.id.clock2, "mm")
+                fmt(R.id.clock3, if (cfg.seconds) "ss" else if (cfg.hourMode == "24") "" else "a")
+                v.setTextColor(R.id.clock, main); v.setTextColor(R.id.clock2, t.accent); v.setTextColor(R.id.clock3, t.soft)
+            }
+            else -> {
+                val base = if (cfg.hourMode == "24") "HH:mm" else "h:mm"
+                fmt(R.id.clock, base + (if (cfg.seconds) ":ss" else "") + (if (cfg.hourMode == "12a") " a" else ""))
+                v.setTextColor(R.id.clock, main)
+                v.setInt(R.id.clock, "setGravity", gravity)
+            }
         }
         return v
     }
@@ -405,13 +421,27 @@ class Render(private val context: Context, private val widthDp: Int, private val
         val cardRes = if (!cfg.glass) 0 else context.resources.getIdentifier("card_" + t.key + "_" + cfg.corner, "drawable", pkg).takeIf { it != 0 } ?: t.card
         v.setInt(R.id.card, "setBackgroundResource", cardRes)
 
-        // What fits: the room under the clock goes first to the dates, then to the cards.
-        val innerW = widthDp - 24
-        val cardW = innerW - if (cfg.glass) 16 else 0
-        var room = heightDp - 24 - (if (cfg.glass) 16 else 0) - 4
+        // Where the cards go: under the clock, two side by side, or in a column beside it.
+        val pad = cfg.padding
+        val pp = px(pad.toFloat())
+        v.setViewPadding(R.id.content, pp, pp, pp, pp)
+        val innerW = widthDp - 2 * pad
         val tiny = heightDp < 130 || widthDp < 150
+        val canSide = Build.VERSION.SDK_INT >= 31 && innerW >= 230
+        val layout = when (cfg.cardsLayout) {
+            "side" -> if (canSide) "side" else "under"
+            "grid" -> if (innerW >= 220) "grid" else "under"
+            "under" -> "under"
+            else -> when { canSide && widthDp >= heightDp * 1.55f && widthDp >= 280 -> "side"; innerW >= 250 -> "grid"; else -> "under" }
+        }
+        val sideW = if (layout == "side") (innerW * cfg.sideWidth / 100).coerceIn(100, innerW - 110) else 0
+        val clockAreaW = innerW - (if (sideW > 0) sideW + 8 else 0)
+        val cardW = clockAreaW - if (cfg.glass) 16 else 0
+        val topH = maxOf(28, (cfg.weatherSize * 1.9f).toInt())
+        var room = heightDp - 2 * pad - (if (cfg.glass) 16 else 0) - 4
         val showTop = (cfg.showWeather || cfg.showButtons) && !tiny && heightDp >= 150
-        if (showTop) room -= 28
+        if (showTop) room -= topH
+        val sideRoom = heightDp - 2 * pad - 4 - (if (showTop) topH else 0)
         val clockMin = when (cfg.clockStyle) { "none" -> 0; "classic", "minimal" -> 72; "stacked" -> 60; else -> 44 }
         room -= clockMin
 
@@ -457,6 +487,10 @@ class Render(private val context: Context, private val widthDp: Int, private val
             v.setViewVisibility(R.id.top, View.VISIBLE)
             if (cfg.showWeather && freshW && weather != null) {
                 v.setImageViewBitmap(R.id.weather, weatherBitmap(weather, px((innerW - (if (cfg.showButtons) 60 else 4)).toFloat())))
+                if (Build.VERSION.SDK_INT >= 31) {
+                    v.setViewLayoutHeight(R.id.top, topH.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                    v.setViewLayoutHeight(R.id.weather, (topH - 6).toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                }
                 v.setViewVisibility(R.id.weather, View.VISIBLE)
             } else v.setViewVisibility(R.id.weather, View.INVISIBLE)
             val bv = if (cfg.showButtons) View.VISIBLE else View.GONE
@@ -472,15 +506,16 @@ class Render(private val context: Context, private val widthDp: Int, private val
             .flatMap { d -> d.times.mapIndexed { i, hm -> Triple(i, momentOf(d.epochDay, hm, zone), d) } }.sortedBy { it.second }
         val next = times.firstOrNull { it.second > now }
         val prev = times.lastOrNull { it.second <= now }
-        val cardPx = px(innerW.toFloat())
-        fun addImg(b: Bitmap?) { if (b != null) cards += Pair(img(b), (b.height / density).toInt() + 6) }
+        val gap = cfg.cardGap
+        val cardPx = px(when (layout) { "side" -> sideW.toFloat(); "grid" -> (innerW - 12) / 2f; else -> innerW.toFloat() })
+        fun addImg(b: Bitmap?) { if (b != null) cards += Pair(img(b), (b.height / density).toInt() + gap) }
         if (cfg.cardReminder) Reminders.next(context, now)?.let { (r, at) -> addImg(reminderBitmap(r, at, now, cardPx, h24)) }
         if (cfg.cardPrayer && next != null) {
             val c = RemoteViews(pkg, R.layout.card_prayer)
             c.setInt(R.id.pill, "setBackgroundResource", t.pill)
             val name = PRAYER_NAMES[next.first] + " " + clockText(next.third.times[next.first], h24) + " · بعد"
             val np = paint(14f * cs, t.pillInk).also { it.clearShadowLayer() }
-            val nw = cardPx - px(28f + 76f * cs)
+            val nw = (cardPx - px(28f + 76f * cs)).coerceAtLeast(px(30f))
             fit(np, name, nw.toFloat()).textAlign = Paint.Align.RIGHT
             val nb = bitmap(nw, lineH(np).toInt() + px(2f))
             Canvas(nb).drawText(name, nw.toFloat(), -np.fontMetrics.ascent + density, np)
@@ -491,7 +526,8 @@ class Render(private val context: Context, private val widthDp: Int, private val
             c.setChronometerCountDown(R.id.countdown, true)
             val share = if (prev != null) ((now - prev.second).toFloat() / (next.second - prev.second)).coerceIn(0f, 1f) else 0f
             c.setImageViewBitmap(R.id.line, lineBitmap(share, cardPx - px(28f)))
-            cards += Pair(c, (48 * cs).toInt().coerceAtLeast(48) + 8)
+            c.setViewPadding(R.id.cardRoot, 0, px(gap.toFloat()), 0, 0)
+            cards += Pair(c, (48 * cs).toInt().coerceAtLeast(48) + 2 + gap)
         }
         if (cfg.cardTimes) days.firstOrNull { it.epochDay == t0 }?.let { day ->
             addImg(timesBitmap(day, if (next != null && next.third.epochDay == t0) next.first else -1, cardPx, h24))
@@ -511,23 +547,63 @@ class Render(private val context: Context, private val widthDp: Int, private val
         }
 
         v.removeAllViews(R.id.bottom)
-        val shown = mutableListOf<Pair<RemoteViews, Int>>()
-        val flip = cfg.motion != "none" && cards.size > 1
-        if (!tiny) {
-            if (flip) shown += cards.filter { it.second <= room }
-            else {
-                var used = 0
-                for (c in cards) if (used + c.second <= room) { shown += c; used += c.second }
+        v.removeAllViews(R.id.sideStart)
+        v.removeAllViews(R.id.sideEnd)
+        v.setViewVisibility(R.id.sideStart, View.GONE)
+        v.setViewVisibility(R.id.sideEnd, View.GONE)
+        v.setViewVisibility(R.id.bottom, View.GONE)
+        val pool = cards.take(cfg.maxCards)
+        val flip = cfg.motion != "none"
+        fun flipper(): RemoteViews = RemoteViews(pkg, when (cfg.motion) { "fade" -> R.layout.flip_fade; "zoom" -> R.layout.flip_zoom; else -> R.layout.flip_slide })
+            .also { it.setInt(R.id.cards, "setFlipInterval", (cfg.flipSeconds.toIntOrNull() ?: 8) * 1000) }
+        /** A column of cards in a height: all that fit, or one flipping over another. */
+        fun column(list: List<Pair<RemoteViews, Int>>, height: Int): Pair<RemoteViews, Int>? {
+            val fits = list.filter { it.second <= height }
+            if (fits.isEmpty()) return null
+            var used = 0
+            val stacked = mutableListOf<Pair<RemoteViews, Int>>()
+            for (c in fits) if (used + c.second <= height) { stacked += c; used += c.second }
+            if (!flip || stacked.size == fits.size) {
+                val h = RemoteViews(pkg, R.layout.flip_none)
+                stacked.forEach { h.addView(R.id.cards, it.first) }
+                return Pair(h, used)
             }
+            val f = flipper()
+            fits.forEach { f.addView(R.id.cards, it.first) }
+            return Pair(f, fits.maxOf { it.second })
         }
-        val flipping = flip && shown.size > 1
-        room -= if (shown.isEmpty()) 0 else if (flipping) shown.maxOf { it.second } else shown.sumOf { it.second }
-        if (shown.isEmpty()) v.setViewVisibility(R.id.bottom, View.GONE) else {
-            v.setViewVisibility(R.id.bottom, View.VISIBLE)
-            val holder = RemoteViews(pkg, if (flipping) when (cfg.motion) { "fade" -> R.layout.flip_fade; "zoom" -> R.layout.flip_zoom; else -> R.layout.flip_slide } else R.layout.flip_none)
-            shown.forEach { holder.addView(R.id.cards, it.first) }
-            if (flipping) holder.setInt(R.id.cards, "setFlipInterval", (cfg.flipSeconds.toIntOrNull() ?: 8) * 1000)
-            v.addView(R.id.bottom, holder)
+        if (!tiny && pool.isNotEmpty()) when (layout) {
+            "side" -> column(pool, sideRoom)?.let { (col, _) ->
+                val id = if (cfg.sideSide == "start") R.id.sideStart else R.id.sideEnd
+                v.setViewVisibility(id, View.VISIBLE)
+                v.setViewLayoutWidth(id, sideW.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                v.addView(id, col)
+            }
+            "grid" -> {
+                // Two columns: the first card and every other one on the right, the rest on the left.
+                val right = pool.filterIndexed { i, _ -> i % 2 == 0 }
+                val left = pool.filterIndexed { i, _ -> i % 2 == 1 }
+                val rows = RemoteViews(pkg, R.layout.grid_row)
+                var tallest = 0
+                for (side in listOf(right, left)) {
+                    if (side.isEmpty()) continue
+                    val col = column(side, room) ?: continue
+                    val cell = RemoteViews(pkg, R.layout.grid_cell)
+                    cell.addView(R.id.cell, col.first)
+                    rows.addView(R.id.row, cell)
+                    tallest = maxOf(tallest, col.second)
+                }
+                if (tallest > 0) {
+                    room -= tallest
+                    v.setViewVisibility(R.id.bottom, View.VISIBLE)
+                    v.addView(R.id.bottom, rows)
+                }
+            }
+            else -> column(pool, room)?.let { (col, h) ->
+                room -= h
+                v.setViewVisibility(R.id.bottom, View.VISIBLE)
+                v.addView(R.id.bottom, col)
+            }
         }
 
         // The clock, in the room that is left, made smaller if the person asked.

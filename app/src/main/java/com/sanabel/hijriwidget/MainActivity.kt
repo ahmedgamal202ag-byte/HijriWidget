@@ -90,7 +90,7 @@ class MainActivity : Activity() {
 
         // The tabs.
         val tabNames = listOf(Opt("templates", "قوالب جاهزة"), Opt("look", "الشكل"), Opt("clock", "الساعة"), Opt("date", "التاريخ والخطوط"),
-            Opt("cards", "الكروت"), Opt("weather", "الطقس"), Opt("remind", "التذكيرات"), Opt("place", "المكان"))
+            Opt("sizes", "المقاسات"), Opt("cards", "الكروت"), Opt("weather", "الطقس"), Opt("remind", "التذكيرات"), Opt("place", "المكان"))
         var current = intent?.getStringExtra("tab") ?: "templates"
         tabNames.forEach { tabs[it.key] = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(4), dp(14), dp(24)) } }
         tabBox = FrameLayout(this)
@@ -147,9 +147,11 @@ class MainActivity : Activity() {
         tabs["clock"]!!.apply {
             addView(label("شكل الساعة"))
             addView(chips(CLOCK_STYLES, { cfg.clockStyle }) { cfg.clockStyle = it })
-            addView(label("خط الساعة"))
+            addView(label("وش ساعة العقارب"))
+            addView(chips(DIALS, { cfg.dial }) { cfg.dial = it; if (cfg.clockStyle != "analog") cfg.clockStyle = "analog" })
+            addView(toggle("ساعة رقمية صغيرة تحت العقارب", { cfg.analogDigital }) { cfg.analogDigital = it })
+            addView(label("خط الساعة الرقمية"))
             addView(fontChips(CLOCK_FONTS, { cfg.clockFont }) { cfg.clockFont = it })
-            addView(slider("حجم الساعة", 40, 100, "٪", { cfg.clockSize }) { cfg.clockSize = it })
             addView(label("لون الساعة"))
             addView(colorChips({ cfg.clockColor }) { cfg.clockColor = it })
             addView(label("مكانها"))
@@ -161,10 +163,6 @@ class MainActivity : Activity() {
         tabs["date"]!!.apply {
             addView(label("خط التاريخ والكلام"))
             addView(fontChips(TEXT_FONTS, { cfg.textFont }) { cfg.textFont = it })
-            addView(slider("حجم اسم اليوم", 12, 36, "", { cfg.weekdaySize }) { cfg.weekdaySize = it })
-            addView(slider("حجم التاريخ الميلادي", 10, 28, "", { cfg.gregSize }) { cfg.gregSize = it })
-            addView(slider("حجم التاريخ الهجري", 10, 28, "", { cfg.hijriSize }) { cfg.hijriSize = it })
-            addView(slider("حجم كلام الكروت", 80, 130, "٪", { cfg.cardScale }) { cfg.cardScale = it })
             addView(label("شكل التاريخ"))
             addView(chips(DATE_FORMATS, { cfg.dateFormat }) { cfg.dateFormat = it })
             addView(label("مكان التاريخ"))
@@ -189,9 +187,27 @@ class MainActivity : Activity() {
                     override fun afterTextChanged(s: Editable?) { cfg.customText = s?.toString()?.take(60) ?: ""; refresh(false) }
                 })
             })
-            addView(slider("حجم السطر ده", 10, 28, "", { cfg.customSize }) { cfg.customSize = it })
+        }
+        tabs["sizes"]!!.apply {
+            addView(note("حرّك أي مؤشر وشوف التغيير في المعاينة فوق على طول."))
+            addView(slider("حجم الساعة", 40, 100, "٪", { cfg.clockSize }) { cfg.clockSize = it })
+            addView(slider("حجم اسم اليوم", 12, 40, "", { cfg.weekdaySize }) { cfg.weekdaySize = it })
+            addView(slider("حجم التاريخ الميلادي", 10, 32, "", { cfg.gregSize }) { cfg.gregSize = it })
+            addView(slider("حجم التاريخ الهجري", 10, 32, "", { cfg.hijriSize }) { cfg.hijriSize = it })
+            addView(slider("حجم السطر بتاعك", 10, 32, "", { cfg.customSize }) { cfg.customSize = it })
+            addView(slider("حجم الكروت وكلامها", 70, 140, "٪", { cfg.cardScale }) { cfg.cardScale = it })
+            addView(slider("حجم الطقس فوق", 10, 22, "", { cfg.weatherSize }) { cfg.weatherSize = it })
+            addView(slider("عرض الكروت اللي على الجنب", 30, 65, "٪", { cfg.sideWidth }) { cfg.sideWidth = it })
+            addView(slider("المسافة بين الكروت", 0, 16, "", { cfg.cardGap }) { cfg.cardGap = it })
+            addView(slider("الهامش حوالين الودجت", 4, 24, "", { cfg.padding }) { cfg.padding = it })
+            addView(slider("أقصى عدد كروت", 1, 8, "", { cfg.maxCards }) { cfg.maxCards = it })
         }
         tabs["cards"]!!.apply {
+            addView(label("مكان الكروت"))
+            addView(chips(CARD_LAYOUTS, { cfg.cardsLayout }) { cfg.cardsLayout = it })
+            addView(label("لو على الجنب، يبقوا في أنهي ناحية"))
+            addView(chips(SIDES, { cfg.sideSide }) { cfg.sideSide = it })
+            addView(note("«تلقائي» بيحط الكروت في المكان الفاضي: على جنب الساعة لو الودجت عريض وقصير، وجنب بعض تحتها لو عريض وطويل، وتحت بعض لو ضيق. وأول كارت دايمًا على اليمين."))
             addView(note("الكروت بتظهر تحت الساعة. لو المساحة صغيرة بيظهر اللي يكفي، ولو الحركة شغالة بيتقلبوا واحد ورا التاني."))
             addView(toggle("التذكير الجاي", { cfg.cardReminder }) { cfg.cardReminder = it })
             addView(toggle("الصلاة الجاية والعد التنازلي", { cfg.cardPrayer }) { cfg.cardPrayer = it })

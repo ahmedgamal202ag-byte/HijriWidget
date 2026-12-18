@@ -81,7 +81,10 @@ val CLOCK_FONTS = listOf(
 )
 val TEXT_FONTS = CLOCK_FONTS.filter { it.key != "condensed" && it.key != "light" }
 
-val CLOCK_STYLES = listOf(Opt("digital", "أرقام"), Opt("stacked", "فوق بعض"), Opt("classic", "عقارب كلاسيك"), Opt("minimal", "عقارب بسيطة"), Opt("none", "بدون ساعة"))
+val CLOCK_STYLES = listOf(Opt("digital", "أرقام"), Opt("stacked", "فوق بعض"), Opt("boxes", "مربعات"), Opt("split", "ساعة كبيرة ودقايق صغيرة"), Opt("analog", "عقارب"), Opt("none", "بدون ساعة"))
+val DIALS = listOf(Opt("numar", "أرقام عربي ١٢"), Opt("numen", "أرقام إنجليزي 12"), Opt("roman", "روماني XII"), Opt("quarter", "٣ ٦ ٩ ١٢ بس"), Opt("classic", "شرط كلاسيك"), Opt("ring", "حلقة"), Opt("min", "نقط"))
+val CARD_LAYOUTS = listOf(Opt("auto", "تلقائي في المكان الفاضي"), Opt("under", "تحت بعض"), Opt("grid", "جنب بعض"), Opt("side", "على جنب الساعة"))
+val SIDES = listOf(Opt("start", "يمين"), Opt("end", "شمال"))
 val HOUR_MODES = listOf(Opt("12a", "١٢ ساعة + ص/م"), Opt("12", "١٢ ساعة"), Opt("24", "٢٤ ساعة"))
 val PATTERNS = listOf(Opt("stars", "نجوم"), Opt("moon", "هلال ونجوم"), Opt("lantern", "فوانيس"), Opt("geo", "زخرفة هندسية"), Opt("none", "بدون"))
 val MOTIONS = listOf(Opt("none", "ثابتة تحت بعض"), Opt("slide", "تقليب لفوق"), Opt("fade", "تلاشي"), Opt("zoom", "تكبير"))
@@ -115,6 +118,15 @@ class Cfg(context: Context, val overlay: Map<String, Any>? = null) {
     var seconds by B("seconds", false)
     var clockColor by S("clock_color", "theme")
     var clockSize by I("clock_size", 100)
+    var dial by S("dial", "numar")
+    var analogDigital by B("analog_digital", false)
+    var cardsLayout by S("cards_layout", "auto")
+    var sideSide by S("side_side", "end")
+    var sideWidth by I("side_width", 48)
+    var padding by I("padding", 12)
+    var cardGap by I("card_gap", 6)
+    var weatherSize by I("weather_size", 14)
+    var maxCards by I("max_cards", 8)
     var clockAlign by S("clock_align", "center")
     var accentColor by S("accent_color", "theme")
     var corner by S("corner", "26")
@@ -210,19 +222,22 @@ private val BASE: Map<String, Any> = mapOf(
     "weekday_size" to 21, "greg_size" to 15, "hijri_size" to 13, "date_pos" to "under", "text_align" to "center", "greeting" to false,
     "card_prayer" to true, "card_times" to false, "card_event" to true, "card_dhikr" to false, "card_ayah" to false,
     "card_moon" to false, "card_forecast" to false, "card_hourly" to false, "motion" to "slide", "flip_seconds" to "8",
+    "cards_layout" to "auto", "padding" to 12, "card_gap" to 6, "analog_digital" to false, "weather_size" to 14, "max_cards" to 8,
 )
 
 val TEMPLATES = listOf(
     Template("فخامة ذهبية", "زجاج داكن وساعة المسيري", BASE + mapOf("theme" to "gold", "pattern" to "stars", "clock_style" to "digital", "clock_font" to "elmessiri", "text_font" to "arefruqaa", "hour_mode" to "12a")),
     Template("ليالي رمضان", "فوانيس وخط لاله‌زار", BASE + mapOf("theme" to "purple", "pattern" to "lantern", "clock_style" to "digital", "clock_font" to "lalezar", "text_font" to "rakkas", "hour_mode" to "12", "card_dhikr" to true, "card_ayah" to true, "motion" to "fade", "pattern_alpha" to 22)),
-    Template("حديقة خضرا", "عقارب كلاسيك بالثواني", BASE + mapOf("theme" to "green", "pattern" to "geo", "clock_style" to "classic", "seconds" to true, "text_font" to "amiri", "weekday_size" to 24, "hour_mode" to "12a", "card_times" to true)),
+    Template("حديقة خضرا", "عقارب كلاسيك بالثواني", BASE + mapOf("theme" to "green", "pattern" to "geo", "clock_style" to "analog", "dial" to "numar", "seconds" to true, "text_font" to "amiri", "weekday_size" to 24, "hour_mode" to "12a", "card_times" to true)),
     Template("كوفي ليلي", "أسود وأرقام فوق بعض", BASE + mapOf("theme" to "black", "pattern" to "moon", "clock_style" to "stacked", "clock_font" to "kufam", "text_font" to "notokufi", "clock_color" to "#FFC857", "hour_mode" to "12", "card_moon" to true, "corner" to "40")),
     Template("زجاج شفاف", "على الخلفية مباشرة", BASE + mapOf("theme" to "clear", "pattern" to "none", "clock_style" to "digital", "clock_font" to "cairolight", "text_font" to "tajawal", "hour_mode" to "12", "text_shadow" to true, "show_buttons" to false)),
     Template("أبيض بسيط", "هادي ونضيف", BASE + mapOf("theme" to "white", "pattern" to "none", "glass" to false, "clock_style" to "digital", "clock_font" to "light", "text_font" to "cairo", "hour_mode" to "12a", "motion" to "none", "card_event" to false)),
     Template("رملي تراثي", "رقعة على ورق قديم", BASE + mapOf("theme" to "sand", "pattern" to "geo", "clock_style" to "digital", "clock_font" to "arefruqaa", "text_font" to "alkalami", "hour_mode" to "12", "corner" to "14", "card_ayah" to true)),
     Template("طقس كحلي", "توقعات الأيام والساعات", BASE + mapOf("theme" to "navy", "pattern" to "none", "clock_style" to "digital", "clock_font" to "changa", "text_font" to "tajawal", "hour_mode" to "12a", "card_forecast" to true, "card_hourly" to true, "show_humidity" to true, "show_wind" to true)),
     Template("فيروزي مرح", "خط مرحى وحركة تكبير", BASE + mapOf("theme" to "teal", "pattern" to "stars", "clock_style" to "digital", "clock_font" to "marhey", "text_font" to "lemonada", "hour_mode" to "12", "motion" to "zoom", "card_dhikr" to true)),
-    Template("مخطوطة", "شهرزاد وعقارب بسيطة", BASE + mapOf("theme" to "gold", "pattern" to "geo", "clock_style" to "minimal", "seconds" to true, "text_font" to "scheherazade", "weekday_size" to 26, "accent_color" to "#F2B5D4", "card_ayah" to true)),
+    Template("مخطوطة", "شهرزاد وعقارب بسيطة", BASE + mapOf("theme" to "gold", "pattern" to "geo", "clock_style" to "analog", "dial" to "roman", "seconds" to true, "text_font" to "scheherazade", "weekday_size" to 26, "accent_color" to "#F2B5D4", "card_ayah" to true)),
     Template("نيون", "أسود ولون سماوي", BASE + mapOf("theme" to "black", "pattern" to "geo", "clock_style" to "digital", "clock_font" to "blaka", "text_font" to "blaka", "accent_color" to "#4DD0E1", "clock_color" to "#4DD0E1", "hour_mode" to "12", "pattern_alpha" to 20, "corner" to "0")),
+    Template("عقارب وأرقام", "ساعة عقارب بالأرقام والكروت جنبها", BASE + mapOf("theme" to "navy", "pattern" to "stars", "clock_style" to "analog", "dial" to "numen", "seconds" to true, "analog_digital" to true, "text_font" to "cairo", "cards_layout" to "side", "card_event" to true, "card_prayer" to true)),
+    Template("مربعات", "ساعة مربعات وكروت جنب بعض", BASE + mapOf("theme" to "teal", "pattern" to "none", "clock_style" to "boxes", "clock_font" to "kufam", "text_font" to "tajawal", "hour_mode" to "12", "cards_layout" to "grid", "card_times" to false)),
     Template("الساعة بس", "ساعة كبيرة وتاريخ", BASE + mapOf("theme" to "navy", "pattern" to "moon", "clock_style" to "digital", "clock_font" to "reemkufi", "text_font" to "reemkufi", "hour_mode" to "12", "card_prayer" to false, "card_event" to false, "show_greg" to false)),
 )
