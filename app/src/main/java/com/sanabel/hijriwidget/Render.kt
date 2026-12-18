@@ -332,14 +332,26 @@ class Render(private val context: Context, private val widthDp: Int, private val
 
     private fun pickColor(key: String, fallback: Int) = if (key == "theme") fallback else try { Color.parseColor(key) } catch (e: Exception) { fallback }
 
-    private fun clockViews(heightLeftDp: Int): RemoteViews? {
+    /** The clock: one kind, or the analog and the digital together. */
+    private fun clockViews(heightLeftDp: Int, widthDp: Int): RemoteViews? {
         val style = cfg.clockStyle
+        if (style != "both") return singleClock(style, heightLeftDp, true)
+        val vertical = when (cfg.bothArrange) { "v", "vr" -> true; "h", "hr" -> false; else -> widthDp < heightLeftDp * 1.6f }
+        val first = if (cfg.bothArrange.endsWith("r")) "r" else ""
+        val name = "clock_both_" + (if (vertical) "v" else "h") + first
+        val v = RemoteViews(context.packageName, context.resources.getIdentifier(name, "layout", context.packageName))
+        singleClock("analog", if (vertical) heightLeftDp / 2 else heightLeftDp, false)?.let { v.addView(R.id.anaBox, it) }
+        singleClock(cfg.bothDigital, if (vertical) heightLeftDp / 2 else heightLeftDp, false)?.let { v.addView(R.id.digBox, it) }
+        return v
+    }
+
+    private fun singleClock(style: String, heightLeftDp: Int, allowDig: Boolean): RemoteViews? {
         if (style == "none") return null
         val pkg = context.packageName
         val main = pickColor(cfg.clockColor, t.ink)
         if (style == "analog" || style == "classic" || style == "minimal") {
             val dial = when (style) { "classic" -> "classic"; "minimal" -> "min"; else -> cfg.dial }
-            val dig = cfg.analogDigital && heightLeftDp >= 100
+            val dig = allowDig && cfg.analogDigital && heightLeftDp >= 100
             val name = "clock_a_" + dial + (if (cfg.seconds && Build.VERSION.SDK_INT >= 31) "_sec" else "") + (if (dig) "_dig" else "")
             val id = context.resources.getIdentifier(name, "layout", pkg).takeIf { it != 0 } ?: R.layout.clock_a_numar
             val v = RemoteViews(pkg, id)
@@ -442,7 +454,7 @@ class Render(private val context: Context, private val widthDp: Int, private val
         val showTop = (cfg.showWeather || cfg.showButtons) && !tiny && heightDp >= 150
         if (showTop) room -= topH
         val sideRoom = heightDp - 2 * pad - 4 - (if (showTop) topH else 0)
-        val clockMin = when (cfg.clockStyle) { "none" -> 0; "classic", "minimal" -> 72; "stacked" -> 60; else -> 44 }
+        val clockMin = when (cfg.clockStyle) { "none" -> 0; "analog", "classic", "minimal" -> 72; "both" -> 76; "stacked", "boxes" -> 60; else -> 44 }
         room -= clockMin
 
         // The dates and the lines of words.
@@ -508,8 +520,13 @@ class Render(private val context: Context, private val widthDp: Int, private val
         val prev = times.lastOrNull { it.second <= now }
         val gap = cfg.cardGap
         val cardPx = px(when (layout) { "side" -> sideW.toFloat(); "grid" -> (innerW - 12) / 2f; else -> innerW.toFloat() })
-        fun addImg(b: Bitmap?) { if (b != null) cards += Pair(img(b), (b.height / density).toInt() + gap) }
-        if (cfg.cardReminder) Reminders.next(context, now)?.let { (r, at) -> addImg(reminderBitmap(r, at, now, cardPx, h24)) }
+        fun addImg(b: Bitmap?, what: String = "settings") {
+            if (b == null) return
+            val c = img(b)
+            if (!preview) c.setOnClickPendingIntent(R.id.cardRoot, tap(what))
+            cards += Pair(c, (b.height / density).toInt() + gap)
+        }
+        if (cfg.cardReminder) Reminders.next(context, now)?.let { (r, at) -> addImg(reminderBitmap(r, at, now, cardPx, h24), "remind") }
         if (cfg.cardPrayer && next != null) {
             val c = RemoteViews(pkg, R.layout.card_prayer)
             c.setInt(R.id.pill, "setBackgroundResource", t.pill)
@@ -527,14 +544,15 @@ class Render(private val context: Context, private val widthDp: Int, private val
             val share = if (prev != null) ((now - prev.second).toFloat() / (next.second - prev.second)).coerceIn(0f, 1f) else 0f
             c.setImageViewBitmap(R.id.line, lineBitmap(share, cardPx - px(28f)))
             c.setViewPadding(R.id.cardRoot, 0, px(gap.toFloat()), 0, 0)
+            if (!preview) c.setOnClickPendingIntent(R.id.cardRoot, tap("alarm"))
             cards += Pair(c, (48 * cs).toInt().coerceAtLeast(48) + 2 + gap)
         }
         if (cfg.cardTimes) days.firstOrNull { it.epochDay == t0 }?.let { day ->
             addImg(timesBitmap(day, if (next != null && next.third.epochDay == t0) next.first else -1, cardPx, h24))
         }
-        if (cfg.cardEvent) eventView(cfg, cal, today)?.let { addImg(eventBitmap(it, cardPx)) }
-        if (cfg.cardForecast && freshW && weather != null) addImg(forecastBitmap(weather, cardPx, today))
-        if (cfg.cardHourly && freshW && weather != null) addImg(hourlyBitmap(weather, cardPx, now, h24))
+        if (cfg.cardEvent) eventView(cfg, cal, today)?.let { addImg(eventBitmap(it, cardPx), "calendar") }
+        if (cfg.cardForecast && freshW && weather != null) addImg(forecastBitmap(weather, cardPx, today), "weather")
+        if (cfg.cardHourly && freshW && weather != null) addImg(hourlyBitmap(weather, cardPx, now, h24), "weather")
         if (cfg.cardMoon) addImg(moonBitmap(now, hijri[0], cardPx))
         if (cfg.cardAyah) {
             val (ayah, ref) = AYAT[(t0 % AYAT.size).toInt()]
@@ -609,7 +627,7 @@ class Render(private val context: Context, private val widthDp: Int, private val
         // The clock, in the room that is left, made smaller if the person asked.
         v.removeAllViews(R.id.clockBox)
         val clockH = clockMin + room.coerceAtLeast(0)
-        val clock = clockViews(clockH)
+        val clock = clockViews(clockH, cardW)
         if (clock == null) v.setViewVisibility(R.id.clockBox, View.GONE) else {
             v.setViewVisibility(R.id.clockBox, View.VISIBLE)
             v.addView(R.id.clockBox, clock)
@@ -619,18 +637,24 @@ class Render(private val context: Context, private val widthDp: Int, private val
             v.setViewPadding(R.id.clockBox, padH, padV, padH, padV)
         }
 
-        // Taps: the clock opens the alarms, the dates the calendar, the cards and the buttons the app.
+        // Taps: the clock opens the alarms, the dates the calendar, the weather the weather app.
         if (!preview) {
-            v.setOnClickPendingIntent(R.id.clockBox, activity(Intent(AlarmClock.ACTION_SHOW_ALARMS), 11))
-            val calendar = activity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), 12)
-            v.setOnClickPendingIntent(R.id.date, calendar)
-            v.setOnClickPendingIntent(R.id.dateTop, calendar)
+            v.setOnClickPendingIntent(R.id.clockBox, tap("alarm"))
+            v.setOnClickPendingIntent(R.id.date, tap("calendar"))
+            v.setOnClickPendingIntent(R.id.dateTop, tap("calendar"))
+            v.setOnClickPendingIntent(R.id.weather, tap("weather"))
             v.setOnClickPendingIntent(R.id.refresh, broadcast(HijriWidget.ACTION_REFRESH))
-            v.setOnClickPendingIntent(R.id.settings, activity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 13))
-            v.setOnClickPendingIntent(R.id.bottom, activity(Intent(context, MainActivity::class.java).putExtra("tab", "remind").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 14))
+            v.setOnClickPendingIntent(R.id.settings, tap("settings"))
         }
         return v
     }
 
-    private fun img(bmp: Bitmap): RemoteViews = RemoteViews(context.packageName, R.layout.card_img).also { it.setImageViewBitmap(R.id.img, bmp) }
+    private fun img(bmp: Bitmap): RemoteViews = RemoteViews(context.packageName, R.layout.card_img).also {
+        it.setImageViewBitmap(R.id.img, bmp)
+        it.setViewPadding(R.id.cardRoot, 0, px(cfg.cardGap.toFloat()), 0, 0)
+    }
+
+    private fun tap(what: String): PendingIntent = PendingIntent.getActivity(context, 100 + listOf("alarm", "calendar", "weather", "remind", "settings").indexOf(what),
+        Intent(context, TapActivity::class.java).putExtra("what", what).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 }

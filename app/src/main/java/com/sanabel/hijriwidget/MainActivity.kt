@@ -150,6 +150,10 @@ class MainActivity : Activity() {
             addView(label("وش ساعة العقارب"))
             addView(chips(DIALS, { cfg.dial }) { cfg.dial = it; if (cfg.clockStyle != "analog") cfg.clockStyle = "analog" })
             addView(toggle("ساعة رقمية صغيرة تحت العقارب", { cfg.analogDigital }) { cfg.analogDigital = it })
+            addView(label("لما تختار «عقارب + أرقام مع بعض»: ترتيبهم"))
+            addView(chips(BOTH_ARRANGE, { cfg.bothArrange }) { cfg.bothArrange = it; cfg.clockStyle = "both" })
+            addView(label("وشكل الأرقام اللي جنب العقارب"))
+            addView(chips(BOTH_DIGITAL, { cfg.bothDigital }) { cfg.bothDigital = it; cfg.clockStyle = "both" })
             addView(label("خط الساعة الرقمية"))
             addView(fontChips(CLOCK_FONTS, { cfg.clockFont }) { cfg.clockFont = it })
             addView(label("لون الساعة"))
@@ -189,6 +193,7 @@ class MainActivity : Activity() {
             })
         }
         tabs["sizes"]!!.apply {
+            addView(note("الضغط على الودجت: الساعة بتفتح المنبه، والتاريخ والمناسبات بتفتح التقويم، والطقس بيفتح برنامج الطقس، والتذكير بيفتح التذكيرات."))
             addView(note("حرّك أي مؤشر وشوف التغيير في المعاينة فوق على طول."))
             addView(slider("حجم الساعة", 40, 100, "٪", { cfg.clockSize }) { cfg.clockSize = it })
             addView(slider("حجم اسم اليوم", 12, 40, "", { cfg.weekdaySize }) { cfg.weekdaySize = it })
